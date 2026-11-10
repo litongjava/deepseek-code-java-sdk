@@ -31,6 +31,15 @@ public class AgentOptionsTest {
   }
 
   @Test
+  public void providerFlagSelectsASavedProvider() {
+    AgentOptions options = new AgentOptions().cliPath("/opt/agent").provider("opencode-go")
+        .model("deepseek-v4.1-flash");
+    List<String> command = new SubprocessTransport(options).command();
+    assertEquals(Arrays.asList("/opt/agent", "--output-format", "stream-json", "--input-format", "stream-json",
+        "--provider", "opencode-go", "--model", "deepseek-v4.1-flash"), command);
+  }
+
+  @Test
   public void requiresAnExplicitCli() {
     if (System.getenv(AgentOptions.CLI_PATH_ENV) != null) {
       return;

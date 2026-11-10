@@ -28,6 +28,26 @@ SDK 不依赖任何第三方库，支持 Java 8 及以上版本。SDK 不绑定�
 mvn clean install -DskipTests -Dgpg.skip
 ```
 
+## 选择提供商与模型
+
+CLI 可以同时保存多个提供商。用 `provider(...)` 指定提供商，用 `model(...)` 指定模型；只写模型 ID 而它在多个提供商下都存在时，CLI 会报 `Model exists in several providers`。也可以把两者写成 `provider::model`。
+
+```java
+AgentOptions options = new AgentOptions()
+    .cliPath("dcl")
+    .provider("opencode-go")
+    .model("deepseek-v4.1-flash");
+```
+
+OpenCode Go 的模型分属四种协议，同一个提供商就能覆盖，切换模型即可，不需要改地址：
+
+- `deepseek-v4.1-flash`：Chat Completions
+- `grok-4.7`：Responses
+- `minimax-m3`：Messages
+- `gemini-4-argon`：Gemini
+
+提供商需要先在 CLI 里保存，例如运行 `/provider add opencode-go`，或首次启动时选择 OpenCode Go。SDK 启动的子进程继承当前 JVM 的环境变量，因此在启动 JVM 前设置 `OPENCODE_API_KEY` 即可；需要从别处注入时用 `env("OPENCODE_API_KEY", key)`。
+
 ## 一次性查询
 
 ```java
@@ -244,6 +264,7 @@ public class Structured {
 ## 其它选项
 
 - `includePartialMessages(true)`：接收 `StreamEvent`，`getTextDelta()` 取增量文本，适合打字机效果。
+- `provider("opencode-go")`：选择已保存的提供商；与 `model(...)` 一起使用。
 - `extraArg("flag", "value")`：传递 SDK 未建模的 CLI 参数（不带前导 `--`）。
 - `env(name, value)`：为 CLI 进程设置环境变量。
 - `stderr(consumer)`：接收 CLI 的 stderr 输出。

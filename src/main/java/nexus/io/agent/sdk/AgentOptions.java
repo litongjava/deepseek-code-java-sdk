@@ -30,6 +30,7 @@ public class AgentOptions {
   private String cliPath;
   private File cwd;
   private String model;
+  private String provider;
   private PermissionMode permissionMode;
   private String systemPrompt;
   private String appendSystemPrompt;
@@ -67,6 +68,16 @@ public class AgentOptions {
 
   public AgentOptions model(String model) {
     this.model = model;
+    return this;
+  }
+
+  /**
+   * Selects a saved provider, such as {@code opencode-go}. Without it the CLI
+   * uses its default provider, and a model id that exists in several providers
+   * is ambiguous.
+   */
+  public AgentOptions provider(String provider) {
+    this.provider = provider;
     return this;
   }
 
@@ -228,6 +239,7 @@ public class AgentOptions {
     args.add("stream-json");
     args.add("--input-format");
     args.add("stream-json");
+    flag(args, "--provider", provider);
     flag(args, "--model", model);
     flag(args, "--permission-mode", permissionMode == null ? null : permissionMode.value());
     flag(args, "--system-prompt", systemPrompt);
@@ -283,6 +295,10 @@ public class AgentOptions {
 
   public File getCwd() {
     return cwd;
+  }
+
+  public String getProvider() {
+    return provider;
   }
 
   public boolean isIncludeRawFrames() {
