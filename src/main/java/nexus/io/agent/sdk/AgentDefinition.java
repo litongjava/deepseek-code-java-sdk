@@ -20,7 +20,7 @@ public final class AgentDefinition implements JsonValue {
     this.prompt = prompt;
   }
 
-  /** Restricts the subagent to these tools; all tools are available when unset. */
+  /** Sets the subagent tool allowlist. The CLI applies its loading and permission rules. */
   public AgentDefinition tools(List<String> tools) {
     this.tools = new ArrayList<String>(tools);
     return this;
