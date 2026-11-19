@@ -9,6 +9,7 @@ import com.jfinal.kit.Kv;
 public class AgentRunResult {
   private String sessionId;
   private String subtype;
+  private String stopReason;
   private boolean error;
   private String result;
   private String errorMessage;
@@ -34,6 +35,14 @@ public class AgentRunResult {
 
   public void setSubtype(String subtype) {
     this.subtype = subtype;
+  }
+
+  public String getStopReason() {
+    return stopReason;
+  }
+
+  public void setStopReason(String stopReason) {
+    this.stopReason = stopReason;
   }
 
   public boolean isError() {

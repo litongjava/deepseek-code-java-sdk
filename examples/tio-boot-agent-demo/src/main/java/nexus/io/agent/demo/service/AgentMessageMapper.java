@@ -38,6 +38,7 @@ public class AgentMessageMapper {
       ResultMessage result = (ResultMessage) message;
       run.setSessionId(result.getSessionId());
       run.setSubtype(result.getSubtype());
+      run.setStopReason(result.getStopReason());
       run.setError(result.isError());
       run.setResult(result.getResult());
       run.setErrorMessage(result.getError());

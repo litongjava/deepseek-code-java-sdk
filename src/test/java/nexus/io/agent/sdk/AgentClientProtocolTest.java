@@ -2,6 +2,7 @@ package nexus.io.agent.sdk;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -22,6 +23,7 @@ import nexus.io.agent.sdk.mcp.SdkTool;
 import nexus.io.agent.sdk.mcp.ToolResult;
 import nexus.io.agent.sdk.message.AssistantMessage;
 import nexus.io.agent.sdk.message.Message;
+import nexus.io.agent.sdk.message.RawMessage;
 import nexus.io.agent.sdk.message.ResultMessage;
 import nexus.io.agent.sdk.message.SystemMessage;
 import nexus.io.agent.sdk.message.ToolUseBlock;
@@ -83,9 +85,55 @@ public class AgentClientProtocolTest {
       assertEquals("a", use.getInput().get("file_path"));
       ResultMessage result = (ResultMessage) messages.get(2);
       assertEquals("done", result.getResult());
+      assertNull(result.getStopReason());
       assertEquals(2, result.getNumTurns());
       assertEquals(Double.valueOf(0.5), result.getTotalCostUsd());
       assertEquals(Arrays.asList("[non-JSON stdout] not json"), stderr);
+    }
+  }
+
+  @Test(timeout = 5000)
+  public void forwardsOptInAttemptNoticesAndReceivesAnotherTurnAfterStreamError() {
+    for (boolean includeRawFrames : new boolean[] {false, true}) {
+      ScriptedTransport transport = new ScriptedTransport((cli, frame) -> {
+        if ("initialize".equals(subtype(frame))) {
+          cli.emit(success(frame, JsonMaps.of()));
+        } else if ("user".equals(frame.get("type"))) {
+          String content = JsonMaps.string(JsonMaps.object(frame, "message"), "content");
+          if ("stall".equals(content)) {
+            cli.emit(JsonMaps.of("type", "request_attempt", "requestId", "r1", "outcome", "retry_wait"));
+            cli.emit(JsonMaps.of("type", "request_attempt", "requestId", "r1", "outcome", "post_content_retry"));
+            cli.emit(JsonMaps.of("type", "result", "subtype", "error_during_execution", "is_error", true,
+                "stop_reason", "stream_error", "result", "partial", "session_id", "s1"));
+          } else {
+            cli.emit(JsonMaps.of("type", "result", "subtype", "success", "stop_reason", "stop",
+                "result", "done", "session_id", "s1"));
+          }
+        }
+      });
+      try (AgentClient client = new AgentClient(new AgentOptions().includeRawFrames(includeRawFrames), transport)) {
+        client.connect();
+        client.query("stall");
+        List<String> outcomes = new ArrayList<String>();
+        ResultMessage failed = client.awaitResult(message -> {
+          if (message instanceof RawMessage) {
+            assertEquals("request_attempt", message.getType());
+            assertEquals("r1", message.getRaw().get("requestId"));
+            outcomes.add(JsonMaps.string(message.getRaw(), "outcome"));
+          }
+        });
+        assertEquals(includeRawFrames ? Arrays.asList("retry_wait", "post_content_retry") : Arrays.asList(), outcomes);
+        assertTrue(failed.isError());
+        assertEquals("stream_error", failed.getStopReason());
+        assertEquals("partial", failed.getResult());
+
+        client.query("continue");
+        ResultMessage completed = client.awaitResult(null);
+        assertFalse(completed.isError());
+        assertEquals("stop", completed.getStopReason());
+        assertEquals("done", completed.getResult());
+        assertEquals(failed.getSessionId(), completed.getSessionId());
+      }
     }
   }
 

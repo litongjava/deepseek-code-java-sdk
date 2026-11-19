@@ -187,15 +187,18 @@ public class CliEndToEndTest {
       assertTrue(init.getTools().toString(), init.getTools().contains("mcp__calc__add"));
       assertEquals(Collections.singletonList(JsonMaps.of("a", 2L, "b", 3L)), mcpCalls);
       assertTrue(permissionChecks.toString(), permissionChecks.contains("Write"));
-      assertEquals(Collections.singletonList("Write:write-1"), hookCalls);
       assertEquals("FROM_JAVA", new String(Files.readAllBytes(new File(workspace, "out.txt").toPath()), StandardCharsets.UTF_8));
 
       List<String> toolNames = new ArrayList<String>();
+      String writeInvocationId = null;
       String calcOutput = null;
       for (Message message : messages) {
         if (message instanceof AssistantMessage) {
           for (ToolUseBlock use : ((AssistantMessage) message).getToolUses()) {
             toolNames.add(use.getName());
+            if ("Write".equals(use.getName())) {
+              writeInvocationId = use.getId();
+            }
           }
         }
         if (message instanceof UserMessage && calcOutput == null) {
@@ -204,6 +207,8 @@ public class CliEndToEndTest {
         }
       }
       assertEquals(Arrays.asList("mcp__calc__add", "Write"), toolNames);
+      assertNotNull(writeInvocationId);
+      assertEquals(Collections.singletonList("Write:" + writeInvocationId), hookCalls);
       assertTrue(calcOutput, calcOutput.contains("5"));
 
       boolean calcListed = false;
