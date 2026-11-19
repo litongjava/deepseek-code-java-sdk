@@ -261,6 +261,28 @@ public class Structured {
 - `reloadPlugins()`：重新加载插件
 - `control(request)`：发送任意控制请求
 
+使用 dcl 时，调用 `interrupt()` 后继续读取当前回合的 `ResultMessage`，再发送下一轮。`interrupt()` 发送协议控制请求。直接给 dcl 子进程发送 `SIGINT` 时，被当前回合处理的信号只取消该回合，空闲时收到的信号则可能结束进程。
+
+## dcl 流式超时与重试
+
+dcl 在 CLI 工作目录的 `config/orchestration.toml` 读取 `[http]` 设置。用 `cwd(...)` 指定 CLI 的工作目录。`request_timeout_secs` 默认 `300`，表示流式读取的空闲时限，覆盖等待响应头和读取正文，必须是正整数。`post_content_timeout_recovery` 默认 `false`。开启后，符合条件的 Chat Completions 请求可在内容后空闲超时时重新请求当前未提交的模型步骤，每轮最多一次。启用期间，该步骤的文字与思考在步骤结束时才显示。正文在已有内容后提前结束（EOF）不会触发这项恢复。响应如果在产生内容前就结束，符合条件时仍可按常规规则在尝试额度内重试。
+
+将 `includeRawFrames(true)` 加到选项后，`awaitResult(...)` 的回调可收到类型为 `request_attempt` 的 `RawMessage`。`retry_wait` 表示正在等待常规重试，例如收到 HTTP 503 后等待重连，`requestId` 是同一请求各次常规尝试共用的 ID。`post_content_retry` 表示即将重新请求当前尚未提交的模型步骤，`requestId` 是将被替换的原超时请求的 ID。
+
+回合结束时读取 `ResultMessage`。以 dcl 的 Chat Completions 请求为例，等待响应头超时导致本轮失败时，`getStopReason()` 返回 `error`。如果在收到内容后因正文读取超时而失败，`getStopReason()` 可返回 `stream_error`，`getResult()` 可保留部分回复。两种失败的 `isError()` 都为 `true`，多轮会话仍可发送下一条消息。`getStopReason()` 读取 CLI 提供的 `stop_reason`，字段为 `null` 或省略时返回 `null`。
+
+```java
+AgentOptions options = new AgentOptions().cliPath("dcl").includeRawFrames(true);
+ResultMessage result = Agent.query("解释这个模块", options, message -> {
+  if ("request_attempt".equals(message.getType()) && message.getRaw().get("message") != null) {
+    System.out.println(message.getRaw().get("message"));
+  }
+});
+if (result.isError()) {
+  System.err.println(result.getStopReason());
+}
+```
+
 ## 其它选项
 
 - `includePartialMessages(true)`：接收 `StreamEvent`，`getTextDelta()` 取增量文本，适合打字机效果。
@@ -270,6 +292,16 @@ public class Structured {
 - `stderr(consumer)`：接收 CLI 的 stderr 输出。
 - `resume(sessionId)` / `continueConversation(true)` / `forkSession(true)`：恢复或分叉会话。
 - `initializeField(name, value)`：向 `initialize` 请求添加字段，例如 `promptSuggestions`。
+
+使用 Linux dcl 的本地协调时，在 CLI 数据目录的 `settings.json` 中加入 `localCoordination` 对象：
+
+```json
+{
+  "localCoordination": { "enabled": true }
+}
+```
+
+自定义协调目录可用 `extraArg("coordination-dir", path)` 或 `env("DEEPSEEK_CODE_COORDINATION_DIR", path)` 传给 CLI。在终端运行 `dcl sessions live --json` 可查看同一个协调目录中的登记。
 
 ## 测试
 

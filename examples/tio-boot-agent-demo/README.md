@@ -66,6 +66,8 @@ curl -s -H 'Authorization: Bearer change-me' -X POST localhost:8080/api/agent/qu
  "sessionId":"c854fdda-e169-4f2a-886a-15d226d0bf15"}}
 ```
 
+CLI 提供停止原因时，查询结果和流式 `result` 事件的 `data` 都包含 `stopReason`。例如，dcl 在收到内容后因正文读取超时而失败时，可返回 `error: true`、`stopReason: "stream_error"` 和保留的部分回复 `result`。
+
 流式输出：
 
 ```bash

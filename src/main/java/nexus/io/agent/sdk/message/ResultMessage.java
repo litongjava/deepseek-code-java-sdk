@@ -15,6 +15,11 @@ public class ResultMessage extends Message {
     return JsonMaps.string(getRaw(), "subtype");
   }
 
+  /** The CLI's stop reason (for example {@code stream_error}), or null if omitted. */
+  public String getStopReason() {
+    return JsonMaps.string(getRaw(), "stop_reason");
+  }
+
   public boolean isError() {
     return JsonMaps.bool(getRaw(), "is_error");
   }

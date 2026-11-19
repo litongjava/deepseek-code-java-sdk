@@ -45,15 +45,19 @@ public class AgentServicesTest {
         Arrays.asList(JsonMaps.of("type", "tool_use", "id", "t1", "name", "Read", "input", JsonMaps.of()))))));
     mapper.collect(run, Messages.parse(JsonMaps.of("type", "user", "message", JsonMaps.of("content",
         Arrays.asList(JsonMaps.of("type", "tool_result", "tool_use_id", "t1", "content", "boom", "is_error", true))))));
-    mapper.collect(run, Messages.parse(JsonMaps.of("type", "result", "subtype", "success", "result", "done",
-        "num_turns", 2L, "duration_ms", 1370L, "session_id", "s1")));
+    mapper.collect(run, Messages.parse(JsonMaps.of("type", "result", "subtype", "error_during_execution",
+        "is_error", true, "stop_reason", "stream_error", "result", "partial", "num_turns", 2L,
+        "duration_ms", 1370L, "session_id", "s1")));
     Kv call = run.getToolCalls().get(0);
     assertEquals("Read", call.getStr("name"));
     assertEquals(Boolean.TRUE, call.get("isError"));
-    assertEquals("done", run.getResult());
+    assertEquals("partial", run.getResult());
+    assertTrue(run.isError());
+    assertEquals("stream_error", run.getStopReason());
     assertEquals(2, run.getNumTurns());
     assertEquals("s1", run.getSessionId());
     assertTrue(JsonUtils.toJson(run).contains("\"durationMs\":1370"));
+    assertTrue(JsonUtils.toJson(run).contains("\"stopReason\":\"stream_error\""));
   }
 
   @Test
