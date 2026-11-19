@@ -47,16 +47,19 @@ public class AgentClientProtocolTest {
         cli.emit(success(frame, JsonMaps.of("commands", Arrays.asList(), "models", Arrays.asList())));
       } else if ("user".equals(frame.get("type"))) {
         cli.emitLine("not json");
-        cli.emit(JsonMaps.of("type", "system", "subtype", "init", "session_id", "s1", "tools", Arrays.asList("Read")));
+        cli.emit(JsonMaps.of("type", "system", "subtype", "init", "session_id", "s1", "tools", Arrays.asList("Read", "ToolLoad")));
         cli.emit(JsonMaps.of("type", "text", "delta", "legacy event"));
         cli.emit(JsonMaps.of("type", "assistant", "session_id", "s1", "message", JsonMaps.of("id", "m1", "content",
-            Arrays.asList(JsonMaps.of("type", "tool_use", "id", "t1", "name", "Read", "input", JsonMaps.of("file_path", "a"))))));
+            Arrays.asList(JsonMaps.of("type", "tool_use", "id", "t1", "name", "Read", "input", JsonMaps.of("file_path", "a")),
+                JsonMaps.of("type", "tool_use", "id", "t2", "name", "ToolLoad", "input",
+                    JsonMaps.of("names", Arrays.asList("ListDir", "WebFetch")))))));
         cli.emit(JsonMaps.of("type", "result", "subtype", "success", "result", "done", "num_turns", 2L,
             "total_cost_usd", 0.5, "session_id", "s1"));
       }
     });
     List<String> stderr = new ArrayList<String>();
-    AgentOptions options = new AgentOptions().agent("reviewer", new AgentDefinition("Reviews code", "Review."))
+    AgentOptions options = new AgentOptions().agent("reviewer", new AgentDefinition("Reviews code", "Review.")
+        .set("skills", Arrays.asList("task-template")))
         .hook(HookEvent.PreToolUse, HookMatcher.of("Bash", (input, id) -> JsonMaps.of()))
         .mcpServer(SdkMcpServer.of("calc")).initializeField("promptSuggestions", true).stderr(stderr::add);
     try (AgentClient client = new AgentClient(options, transport)) {
@@ -64,7 +67,9 @@ public class AgentClientProtocolTest {
       Map<String, Object> initialize = JsonMaps.object(transport.written.get(0), "request");
       assertEquals(Arrays.asList("calc"), initialize.get("sdkMcpServers"));
       assertEquals(Boolean.TRUE, initialize.get("promptSuggestions"));
-      assertEquals("Reviews code", JsonMaps.string(JsonMaps.object(JsonMaps.object(initialize, "agents"), "reviewer"), "description"));
+      Map<String, Object> reviewer = JsonMaps.object(JsonMaps.object(initialize, "agents"), "reviewer");
+      assertEquals("Reviews code", reviewer.get("description"));
+      assertEquals(Arrays.asList("task-template"), reviewer.get("skills"));
       Map<String, Object> hook = JsonMaps.objects(JsonMaps.object(initialize, "hooks"), "PreToolUse").get(0);
       assertEquals("Bash", hook.get("matcher"));
       assertEquals(Arrays.asList("hook_0"), hook.get("hookCallbackIds"));
@@ -79,10 +84,15 @@ public class AgentClientProtocolTest {
         messages.add(message);
       }
       assertEquals(3, messages.size());
-      assertTrue(((SystemMessage) messages.get(0)).isInit());
-      ToolUseBlock use = ((AssistantMessage) messages.get(1)).getToolUses().get(0);
+      SystemMessage init = (SystemMessage) messages.get(0);
+      assertTrue(init.isInit());
+      assertEquals(Arrays.asList("Read", "ToolLoad"), init.getTools());
+      List<ToolUseBlock> calls = ((AssistantMessage) messages.get(1)).getToolUses();
+      ToolUseBlock use = calls.get(0);
       assertEquals("Read", use.getName());
       assertEquals("a", use.getInput().get("file_path"));
+      assertEquals("ToolLoad", calls.get(1).getName());
+      assertEquals(Arrays.asList("ListDir", "WebFetch"), calls.get(1).getInput().get("names"));
       ResultMessage result = (ResultMessage) messages.get(2);
       assertEquals("done", result.getResult());
       assertNull(result.getStopReason());
