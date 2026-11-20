@@ -92,6 +92,8 @@ event:result
 data:{"data":{"subtype":"success","numTurns":2,"result":"Tool said: ...","sessionId":"cd0fb958-..."},"event":"result"}
 ```
 
+示例服务用 `toolUseId` 关联调用，`isError` 表示该次工具调用是否报错。`tool_result.output` 是结果正文的预览，超过 2000 个字符会截短。前台 Bash 的正文可以是原始 JSON；普通后台 Shell 的 TaskGet 快照在 `output` 字段中包含命令输出或静默完成提示。需要完整快照或控制台终态 JSON 时，直接读取 SDK 的 `ToolResultBlock`。
+
 会话：
 
 ```bash
