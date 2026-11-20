@@ -17,16 +17,20 @@ import org.junit.Test;
 
 import nexus.io.agent.sdk.hook.HookEvent;
 import nexus.io.agent.sdk.hook.HookMatcher;
+import nexus.io.agent.sdk.json.Json;
 import nexus.io.agent.sdk.json.JsonMaps;
 import nexus.io.agent.sdk.mcp.SdkMcpServer;
 import nexus.io.agent.sdk.mcp.SdkTool;
 import nexus.io.agent.sdk.mcp.ToolResult;
 import nexus.io.agent.sdk.message.AssistantMessage;
 import nexus.io.agent.sdk.message.Message;
+import nexus.io.agent.sdk.message.Messages;
 import nexus.io.agent.sdk.message.RawMessage;
 import nexus.io.agent.sdk.message.ResultMessage;
 import nexus.io.agent.sdk.message.SystemMessage;
+import nexus.io.agent.sdk.message.ToolResultBlock;
 import nexus.io.agent.sdk.message.ToolUseBlock;
+import nexus.io.agent.sdk.message.UserMessage;
 import nexus.io.agent.sdk.permission.PermissionResult;
 
 public class AgentClientProtocolTest {
@@ -99,6 +103,51 @@ public class AgentClientProtocolTest {
       assertEquals(2, result.getNumTurns());
       assertEquals(Double.valueOf(0.5), result.getTotalCostUsd());
       assertEquals(Arrays.asList("[non-JSON stdout] not json"), stderr);
+    }
+  }
+
+  private static ToolResultBlock parseToolResult(String id, String content, boolean isError) {
+    Map<String, Object> block = JsonMaps.of("type", "tool_result", "tool_use_id", id,
+        "content", content, "is_error", isError);
+    UserMessage message = (UserMessage) Messages.parse(JsonMaps.of("type", "user",
+        "message", JsonMaps.of("role", "user", "content", Arrays.asList(block))));
+    return (ToolResultBlock) message.getContent().get(0);
+  }
+
+  @Test
+  public void foregroundShellEventRetainsRawOutputAndErrorFlag() {
+    String raw = Json.stringify(JsonMaps.of("exit_code", 0, "stdout", "hello\n", "stderr", "", "success", true));
+    ToolResultBlock success = parseToolResult("bash-1", raw, false);
+    assertEquals("bash-1", success.getToolUseId());
+    assertFalse(success.isError());
+    assertEquals(raw, success.getContentText());
+
+    String error = "Error: " + Json.stringify(JsonMaps.of("exit_code", 7, "success", false));
+    ToolResultBlock failed = parseToolResult("bash-2", error, true);
+    assertTrue(failed.isError());
+    assertEquals(error, failed.getContentText());
+  }
+
+  @Test
+  public void taskGetPreservesCompactShellTextAndStructuredConsoleOutcomes() {
+    String console = Json.stringify(JsonMaps.of("exit_code", 0, "cleanup_complete", true,
+        "final_drain_complete", true));
+    for (String output : Arrays.asList("hello\n", "(Completed with no output)", "Exit code: 7", console)) {
+      boolean pty = output.equals(console);
+      String status = output.equals("Exit code: 7") ? "failed" : "completed";
+      String snapshot = Json.stringify(JsonMaps.of("task_id", "task-1", "status", status,
+          "retrieval_status", "success", "metadata", pty ? JsonMaps.of("interaction", "pty") : JsonMaps.of(),
+          "output", output, "result", output));
+      ToolResultBlock block = parseToolResult("get-1", snapshot, false);
+      Map<String, Object> task = Json.parseObject(block.getContentText());
+      assertFalse(block.isError());
+      assertEquals("get-1", block.getToolUseId());
+      assertEquals(status, task.get("status"));
+      assertEquals(output, task.get("output"));
+      assertEquals(output, task.get("result"));
+      if (pty) {
+        assertEquals(Boolean.TRUE, Json.parseObject((String) task.get("output")).get("cleanup_complete"));
+      }
     }
   }
 
