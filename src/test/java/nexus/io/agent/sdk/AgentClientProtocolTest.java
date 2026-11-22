@@ -115,6 +115,48 @@ public class AgentClientProtocolTest {
   }
 
   @Test
+  public void toolLoadResultRetainsStructuredContentAndLoadOrder() {
+    List<String> names = Arrays.asList("WebFetch", "ListDir");
+    String content = "Loaded WebFetch, ListDir. Available from the next request.";
+    List<Map<String, Object>> tools = Arrays.asList(
+        JsonMaps.of("name", "WebFetch", "input_schema", JsonMaps.of("type", "object")),
+        JsonMaps.of("name", "ListDir", "input_schema", JsonMaps.of("type", "object")));
+    String raw = Json.stringify(JsonMaps.of("success", true, "content", content,
+        "loaded_tools", names, "already_available", Arrays.asList(), "tools", tools));
+
+    ToolResultBlock block = parseToolResult("load-1", raw, false);
+    Map<String, Object> result = Json.parseObject(block.getContentText());
+    assertEquals("load-1", block.getToolUseId());
+    assertFalse(block.isError());
+    assertEquals(content, result.get("content"));
+    assertEquals(names, result.get("loaded_tools"));
+    assertEquals(tools, result.get("tools"));
+  }
+
+  @Test(timeout = 5000)
+  public void resumedClientReceivesSavedSuggestionBeforeSubmittingATurn() throws InterruptedException {
+    ScriptedTransport transport = new ScriptedTransport((cli, frame) -> {
+      if ("initialize".equals(subtype(frame))) {
+        assertEquals(Boolean.TRUE, JsonMaps.object(frame, "request").get("promptSuggestions"));
+        cli.emit(success(frame, JsonMaps.of()));
+        cli.emit(JsonMaps.of("type", "prompt_suggestion", "uuid", "event-1",
+            "session_id", "s1", "suggestion", "run the tests"));
+      }
+    });
+    AgentOptions options = new AgentOptions().resume("s1").includeRawFrames(true)
+        .initializeField("promptSuggestions", true);
+    try (AgentClient client = new AgentClient(options, transport)) {
+      client.connect();
+      Message suggestion = client.nextMessage(2, TimeUnit.SECONDS);
+      assertTrue(suggestion instanceof RawMessage);
+      assertEquals("prompt_suggestion", suggestion.getType());
+      assertEquals("s1", suggestion.getSessionId());
+      assertEquals("event-1", suggestion.getUuid());
+      assertEquals("run the tests", suggestion.getRaw().get("suggestion"));
+    }
+  }
+
+  @Test
   public void foregroundShellEventRetainsRawOutputAndErrorFlag() {
     String raw = Json.stringify(JsonMaps.of("exit_code", 0, "stdout", "hello\n", "stderr", "", "success", true));
     ToolResultBlock success = parseToolResult("bash-1", raw, false);
