@@ -56,7 +56,7 @@ public class AgentClientProtocolTest {
         cli.emit(JsonMaps.of("type", "assistant", "session_id", "s1", "message", JsonMaps.of("id", "m1", "content",
             Arrays.asList(JsonMaps.of("type", "tool_use", "id", "t1", "name", "Read", "input", JsonMaps.of("file_path", "a")),
                 JsonMaps.of("type", "tool_use", "id", "t2", "name", "ToolLoad", "input",
-                    JsonMaps.of("names", Arrays.asList("ListDir", "WebFetch")))))));
+                    JsonMaps.of("names", Arrays.asList("ListDir", "LSP")))))));
         cli.emit(JsonMaps.of("type", "result", "subtype", "success", "result", "done", "num_turns", 2L,
             "total_cost_usd", 0.5, "session_id", "s1"));
       }
@@ -96,7 +96,7 @@ public class AgentClientProtocolTest {
       assertEquals("Read", use.getName());
       assertEquals("a", use.getInput().get("file_path"));
       assertEquals("ToolLoad", calls.get(1).getName());
-      assertEquals(Arrays.asList("ListDir", "WebFetch"), calls.get(1).getInput().get("names"));
+      assertEquals(Arrays.asList("ListDir", "LSP"), calls.get(1).getInput().get("names"));
       ResultMessage result = (ResultMessage) messages.get(2);
       assertEquals("done", result.getResult());
       assertNull(result.getStopReason());
@@ -116,10 +116,10 @@ public class AgentClientProtocolTest {
 
   @Test
   public void toolLoadResultRetainsStructuredContentAndLoadOrder() {
-    List<String> names = Arrays.asList("WebFetch", "ListDir");
-    String content = "Loaded WebFetch, ListDir. Available from the next request.";
+    List<String> names = Arrays.asList("LSP", "ListDir");
+    String content = "Loaded LSP, ListDir. Available from the next request.";
     List<Map<String, Object>> tools = Arrays.asList(
-        JsonMaps.of("name", "WebFetch", "input_schema", JsonMaps.of("type", "object")),
+        JsonMaps.of("name", "LSP", "input_schema", JsonMaps.of("type", "object")),
         JsonMaps.of("name", "ListDir", "input_schema", JsonMaps.of("type", "object")));
     String raw = Json.stringify(JsonMaps.of("success", true, "content", content,
         "loaded_tools", names, "already_available", Arrays.asList(), "tools", tools));
@@ -190,6 +190,35 @@ public class AgentClientProtocolTest {
       if (pty) {
         assertEquals(Boolean.TRUE, Json.parseObject((String) task.get("output")).get("cleanup_complete"));
       }
+    }
+  }
+
+  @Test(timeout = 5000)
+  public void resourceAlertsAndContextResetsAreDeliveredAsRawFrames() {
+    String details = "Check memory usage before starting another process.";
+    ScriptedTransport transport = new ScriptedTransport((cli, frame) -> {
+      if ("initialize".equals(subtype(frame))) {
+        cli.emit(success(frame, JsonMaps.of()));
+      } else if ("user".equals(frame.get("type"))) {
+        cli.emit(JsonMaps.of("type", "resource_alert", "kind", "memory", "summary", "Low memory", "details", details));
+        cli.emit(JsonMaps.of("type", "context_reset", "session_id", "s1", "boundary_id", "b1", "reason", "auto_compact"));
+        cli.emit(JsonMaps.of("type", "result", "subtype", "success", "result", "done", "session_id", "s1"));
+      }
+    });
+    try (AgentClient client = new AgentClient(new AgentOptions().includeRawFrames(true), transport)) {
+      client.connect();
+      client.query("continue");
+      List<Message> events = new ArrayList<Message>();
+      assertEquals("done", client.awaitResult(events::add).getResult());
+      RawMessage alert = (RawMessage) events.get(0);
+      assertEquals("resource_alert", alert.getType());
+      assertEquals("memory", alert.getRaw().get("kind"));
+      assertEquals(details, alert.getRaw().get("details"));
+      RawMessage reset = (RawMessage) events.get(1);
+      assertEquals("context_reset", reset.getType());
+      assertEquals("s1", reset.getSessionId());
+      assertEquals("b1", reset.getRaw().get("boundary_id"));
+      assertEquals("auto_compact", reset.getRaw().get("reason"));
     }
   }
 
