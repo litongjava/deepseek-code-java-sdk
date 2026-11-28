@@ -224,6 +224,36 @@ public class AgentClientProtocolTest {
   }
 
   @Test(timeout = 5000)
+  public void compactionWarningIsOptInAndTheTurnContinuesToItsResult() {
+    String warning = "Automatic compaction failed: HTTP 429. Continuing with the existing context.";
+    for (boolean includeRawFrames : new boolean[] {false, true}) {
+      ScriptedTransport transport = new ScriptedTransport((cli, frame) -> {
+        if ("initialize".equals(subtype(frame))) {
+          cli.emit(success(frame, JsonMaps.of()));
+        } else if ("user".equals(frame.get("type"))) {
+          cli.emit(JsonMaps.of("type", "compaction_notice", "message", warning));
+          cli.emit(JsonMaps.of("type", "result", "subtype", "success", "result", "done", "session_id", "s1"));
+        }
+      });
+      try (AgentClient client = new AgentClient(new AgentOptions().includeRawFrames(includeRawFrames), transport)) {
+        client.connect();
+        client.query("continue");
+        List<Message> events = new ArrayList<Message>();
+        ResultMessage result = client.awaitResult(events::add);
+        assertEquals(includeRawFrames ? 2 : 1, events.size());
+        if (includeRawFrames) {
+          RawMessage notice = (RawMessage) events.get(0);
+          assertEquals("compaction_notice", notice.getType());
+          assertEquals(warning, notice.getRaw().get("message"));
+        }
+        assertEquals(result, events.get(events.size() - 1));
+        assertFalse(result.isError());
+        assertEquals("done", result.getResult());
+      }
+    }
+  }
+
+  @Test(timeout = 5000)
   public void forwardsOptInAttemptNoticesAndReceivesAnotherTurnAfterStreamError() {
     for (boolean includeRawFrames : new boolean[] {false, true}) {
       ScriptedTransport transport = new ScriptedTransport((cli, frame) -> {
