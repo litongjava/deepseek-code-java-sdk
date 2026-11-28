@@ -92,7 +92,7 @@ event:result
 data:{"data":{"subtype":"success","numTurns":2,"result":"Tool said: ...","sessionId":"cd0fb958-..."},"event":"result"}
 ```
 
-示例服务用 `toolUseId` 关联调用，`isError` 表示该次工具调用是否报错。`tool_result.output` 是结果正文的预览，超过 2000 个字符会截短。ToolLoad 的预览来自结构化结果，`content` 字段是发给模型的一行确认。前台 Bash 的正文可以是原始 JSON；普通后台 Shell 的 TaskGet 快照在 `output` 字段中包含命令输出或静默完成提示。需要完整快照或控制台终态 JSON 时，直接读取 SDK 的 `ToolResultBlock`。
+示例服务用 `toolUseId` 关联调用，`isError` 表示该次工具调用是否报错。`tool_result.output` 是结果正文的预览，超过 2000 个字符会截短。ToolLoad 的预览来自结构化结果，`content` 字段是发给模型的一行确认。模型预览中的长 Base64 占位符包含恢复路径和行号；演示服务从 SDK 原始结果生成自己的预览。前台 Bash 的正文可以是原始 JSON；普通后台 Shell 的 TaskGet 快照在 `output` 字段中包含命令输出或静默完成提示。需要完整快照或控制台终态 JSON 时，直接读取 SDK 的 `ToolResultBlock`。
 
 `GET /api/agent/sessions` 列出本服务进程打开的会话。URL 中的数字 ID 只用于示例服务。使用 dcl 导出持久历史时，请在首轮结束后从状态接口的 `data.session.agentSessionId` 取得 CLI 会话 ID，在同一数据目录运行 `dcl sessions export <agentSessionId> --output session.jsonl`。
 
