@@ -119,6 +119,10 @@ public class Conversation {
 
 接收 dcl 的输入建议时，同时设置 `initializeField("promptSuggestions", true)` 和 `includeRawFrames(true)`。有可用建议时，`RawMessage.getType()` 为 `prompt_suggestion`，`getRaw().get("suggestion")` 是建议文本，`getSessionId()` 标识会话。建议可在本轮 `result` 之后到达；在长连接上用 `nextMessage(...)` 或 `receiveMessages()` 继续读取。恢复时 dcl 可再次发送尚有效的建议，无需发起新的模型请求。
 
+使用 `includeRawFrames(true)` 时，`RawMessage.getType()` 也可返回 `resource_alert`。从 `getRaw()` 读取 `kind`、`summary` 和 `details`。
+
+收到 `compaction_notice` 类型的 `RawMessage` 时，用 `getRaw().get("message")` 读取提示文字。自动压缩失败而本轮仍能继续时，可以把警告显示给用户，然后继续读取到 `ResultMessage`。上下文实际重置时另有 `context_reset` 帧。SDK 尚未接通手动 `/compact` 帧，需要手动压缩时请在 CLI 终端恢复该会话。
+
 ## 查询已保存的会话历史
 
 使用 dcl 时，会话 ID 可从 `SystemMessage` 或 `ResultMessage` 的 `getSessionId()` 取得。恢复或交接会话会沿用保存的提供商和模型，需要切换时再显式指定模型。
@@ -126,8 +130,6 @@ public class Conversation {
 在与 SDK 子进程相同的数据目录下，用 `dcl sessions list` 查看已保存会话，用 `dcl sessions export <id> --output session.jsonl` 导出其中一个。自定义目录时，两条命令都加上相同的 `--data-dir`。dcl 用 `global.db` 保存清单，用 `data/sessions/<storage_key>/session.db` 保存各会话历史。升级前的 `deepseek_code.db` 仍供旧版读取，新布局从空清单开始。导出文件是带 `header` 和校验记录 `end` 的 v1 JSONL 快照，需与实时 stream-json 消息分开读取。
 
 需要找回压缩前的路径、决定或报错时，dcl 的 SDK 持久会话也可使用 `ContextSearch`。模型先用 `ToolLoad` 加载 `{"names":["ContextSearch"]}`，再查询当前会话。应用可从返回的摘录中读取 `message_id` 和可用的 `tool_call_id`，定位原始记录。
-
-使用 `includeRawFrames(true)` 时，`RawMessage.getType()` 也可返回 `resource_alert`。从 `getRaw()` 读取 `kind`、`summary` 和 `details`。同一回合的自动压缩可产生 `compaction_notice` 和 `context_reset`，继续读取到该轮的 `ResultMessage` 即可。
 
 ## 读取 Shell 任务结果
 
