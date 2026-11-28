@@ -31,6 +31,7 @@ import nexus.io.agent.sdk.message.SystemMessage;
 import nexus.io.agent.sdk.message.ToolResultBlock;
 import nexus.io.agent.sdk.message.ToolUseBlock;
 import nexus.io.agent.sdk.message.UserMessage;
+import nexus.io.agent.sdk.permission.HttpScope;
 import nexus.io.agent.sdk.permission.PermissionResult;
 
 public class AgentClientProtocolTest {
@@ -263,6 +264,37 @@ public class AgentClientProtocolTest {
         assertEquals("stop", completed.getStopReason());
         assertEquals("done", completed.getResult());
         assertEquals(failed.getSessionId(), completed.getSessionId());
+      }
+    }
+  }
+
+  @Test(timeout = 5000)
+  public void httpPermissionCallbackReturnsOnlyTheSelectedScope() {
+    List<String> offers = Arrays.asList("http_once", "http_session", "http_project", "http_user", "unknown");
+    for (HttpScope choice : HttpScope.values()) {
+      ScriptedTransport transport = new ScriptedTransport((cli, frame) -> {
+        if ("initialize".equals(subtype(frame))) {
+          cli.emit(success(frame, JsonMaps.of()));
+        } else if ("user".equals(frame.get("type"))) {
+          cli.emit(JsonMaps.of("type", "control_request", "request_id", "http", "request", JsonMaps.of(
+              "subtype", "can_use_tool", "tool_name", "WebFetchHttp", "httpScopes", offers,
+              "input", JsonMaps.of("origin", "http://example.test"))));
+        } else if ("control_response".equals(frame.get("type"))) {
+          cli.emit(JsonMaps.of("type", "result", "subtype", "success", "result", "done"));
+        }
+      });
+      AgentOptions options = new AgentOptions().canUseTool((tool, input, context) -> {
+        assertEquals("WebFetchHttp", tool);
+        assertEquals(Arrays.asList(HttpScope.ONCE, HttpScope.SESSION, HttpScope.PROJECT, HttpScope.USER), context.getHttpScopes());
+        return PermissionResult.allowHttp(choice);
+      });
+      try (AgentClient client = new AgentClient(options, transport)) {
+        client.connect();
+        client.query("fetch");
+        client.awaitResult(null);
+        Map<String, Object> reply = JsonMaps.object(transport.written.get(2), "response");
+        assertEquals("http", reply.get("request_id"));
+        assertEquals(JsonMaps.of("behavior", "allow", "httpScope", offers.get(choice.ordinal())), reply.get("response"));
       }
     }
   }

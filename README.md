@@ -192,6 +192,8 @@ public class Permissions {
 
 `PermissionResult.allow(updatedInput)` 可以改写工具输入；`denyAndInterrupt(message)` 拒绝并结束整个回合。
 
+明文 HTTP 请求使用单独的 `WebFetchHttp` 确认。回调可向用户展示 `input.get("url")` 和 `input.get("origin")`，并用 `context.getHttpScopes()` 获取 CLI 提供的选项。用户选定后，返回 `PermissionResult.allowHttp(scope)`；普通 `allow()` 不会批准明文 HTTP。`HttpScope.ONCE` 只允许本次请求；`SESSION`、`PROJECT`、`USER` 分别允许当前会话、当前项目或当前用户跨项目访问同一来源。若用户拒绝或没有可用选项，返回 `PermissionResult.deny(message)`。
+
 ## Hook
 
 ```java

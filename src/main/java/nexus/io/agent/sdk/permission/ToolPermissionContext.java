@@ -1,5 +1,6 @@
 package nexus.io.agent.sdk.permission;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +22,20 @@ public class ToolPermissionContext {
   /** Permission updates the CLI suggests, to pass back with {@link PermissionResult#allow}. */
   public List<Map<String, Object>> getSuggestions() {
     return JsonMaps.objects(request, "permission_suggestions");
+  }
+
+  /** Known plaintext HTTP scopes offered by the CLI, in display order. */
+  public List<HttpScope> getHttpScopes() {
+    List<HttpScope> scopes = new ArrayList<HttpScope>();
+    for (String offered : JsonMaps.strings(request, "httpScopes")) {
+      for (HttpScope scope : HttpScope.values()) {
+        if (scope.value().equals(offered)) {
+          scopes.add(scope);
+          break;
+        }
+      }
+    }
+    return scopes;
   }
 
   /** The path outside the allowed directories, when that caused the request. */
