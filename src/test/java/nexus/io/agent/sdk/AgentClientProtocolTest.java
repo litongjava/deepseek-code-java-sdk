@@ -224,6 +224,36 @@ public class AgentClientProtocolTest {
   }
 
   @Test(timeout = 5000)
+  public void manualCompactSendsUserTextAndReceivesTheCommandResult() {
+    String command = "/compact Keep the API decisions";
+    String report = "Compacted in 1s: 4 messages summarized; the original transcript remains in /history.";
+    ScriptedTransport transport = new ScriptedTransport((cli, frame) -> {
+      if ("initialize".equals(subtype(frame))) {
+        cli.emit(success(frame, JsonMaps.of()));
+      } else {
+        assertEquals("user", frame.get("type"));
+        Map<String, Object> message = JsonMaps.object(frame, "message");
+        assertEquals("user", message.get("role"));
+        assertEquals(command, message.get("content"));
+        cli.emit(JsonMaps.of("type", "context_reset", "session_id", "s1", "boundary_id", "b1", "reason", "manual_compact"));
+        cli.emit(JsonMaps.of("type", "compaction_notice", "message", report));
+        cli.emit(JsonMaps.of("type", "result", "subtype", "success", "is_error", false,
+            "result", report, "session_id", "s1", "num_turns", 0L));
+      }
+    });
+    try (AgentClient client = new AgentClient(new AgentOptions().resume("s1"), transport)) {
+      client.connect();
+      client.query(command);
+      ResultMessage result = client.awaitResult(null);
+      assertEquals("success", result.getSubtype());
+      assertFalse(result.isError());
+      assertEquals("s1", result.getSessionId());
+      assertEquals(report, result.getResult());
+      assertEquals(0, result.getNumTurns());
+    }
+  }
+
+  @Test(timeout = 5000)
   public void compactionWarningIsOptInAndTheTurnContinuesToItsResult() {
     String warning = "Automatic compaction failed: HTTP 429. Continuing with the existing context.";
     for (boolean includeRawFrames : new boolean[] {false, true}) {
