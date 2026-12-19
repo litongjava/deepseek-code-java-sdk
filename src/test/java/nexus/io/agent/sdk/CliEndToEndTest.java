@@ -190,7 +190,7 @@ public class CliEndToEndTest {
       assertTrue(result.getRaw().toString(), !result.isError());
       assertEquals("success", result.getSubtype());
       assertEquals("finished", result.getResult());
-      assertEquals(3, result.getNumTurns());
+      assertEquals(3, result.getNumRequests());
       SystemMessage init = (SystemMessage) messages.get(0);
       assertTrue(init.isInit());
       assertTrue(init.getTools().toString(), init.getTools().contains("mcp__calc__add"));

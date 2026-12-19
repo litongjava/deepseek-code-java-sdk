@@ -10,7 +10,7 @@ public class ResultMessage extends Message {
     super(raw);
   }
 
-  /** {@code success}, {@code error_max_turns}, {@code error_during_execution}, ... */
+  /** {@code success}, {@code error_max_requests}, {@code error_during_execution}, ... */
   public String getSubtype() {
     return JsonMaps.string(getRaw(), "subtype");
   }
@@ -40,8 +40,15 @@ public class ResultMessage extends Message {
     return value == null ? 0 : value.longValue();
   }
 
+  /** Turns run for this prompt so far: 1, plus any that continued automatically. */
   public int getNumTurns() {
     Long value = JsonMaps.longValue(getRaw(), "num_turns");
+    return value == null ? 0 : value.intValue();
+  }
+
+  /** Model requests made for this prompt so far. */
+  public int getNumRequests() {
+    Long value = JsonMaps.longValue(getRaw(), "num_requests");
     return value == null ? 0 : value.intValue();
   }
 

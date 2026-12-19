@@ -2,7 +2,7 @@
 
 用 tio-boot 把 Agent CLI 包装成 HTTP 服务的示例，通过 `agent-cli-sdk` 调用 CLI：
 
-- `POST /api/agent/query`：一次性运行一个 prompt，返回结果、轮次、费用和工具调用记录
+- `POST /api/agent/query`：一次性运行一个 prompt，返回结果、模型请求次数、费用和工具调用记录
 - `POST /api/agent/stream`：同上，用 Server-Sent Events 实时推送 `init`、`text`、`tool_use`、`tool_result`、`result`
 - 会话接口：创建会话后可多轮对话；回合进行中可查询状态（MCP 状态、上下文用量）或中断
 - 服务端工具：`AgentToolService` 在 JVM 内注册 MCP 工具 `server_time`、`app_env`，Agent 以 `mcp__app__server_time` 调用
@@ -60,7 +60,7 @@ curl -s -H 'Authorization: Bearer change-me' -X POST localhost:8080/api/agent/qu
 ```
 
 ```json
-{"code":1,"ok":true,"data":{"subtype":"success","numTurns":2,"totalCostUsd":0.0,
+{"code":1,"ok":true,"data":{"subtype":"success","numRequests":2,"totalCostUsd":0.0,
  "toolCalls":[{"input":{},"isError":false,"name":"mcp__app__server_time","id":"time-1"}],
  "error":false,"result":"Tool said: 2026-10-24T03:18:35.698945093-10:00",
  "sessionId":"c854fdda-e169-4f2a-886a-15d226d0bf15"}}
@@ -89,7 +89,7 @@ event:text
 data:{"delta":"Tool said: 2026-10-24T0","event":"text"}
 
 event:result
-data:{"data":{"subtype":"success","numTurns":2,"result":"Tool said: ...","sessionId":"cd0fb958-..."},"event":"result"}
+data:{"data":{"subtype":"success","numRequests":2,"result":"Tool said: ...","sessionId":"cd0fb958-..."},"event":"result"}
 ```
 
 示例服务用 `toolUseId` 关联调用，`isError` 表示该次工具调用是否报错。`tool_result.output` 是结果正文的预览，超过 2000 个字符会截短。ToolLoad 的预览来自结构化结果，`content` 字段是发给模型的一行确认。模型预览中的长 Base64 占位符包含恢复路径和行号；演示服务从 SDK 原始结果生成自己的预览。前台 Bash 的正文可以是原始 JSON；普通后台 Shell 的 TaskGet 快照在 `output` 字段中包含命令输出或静默完成提示。需要完整快照或控制台终态 JSON 时，直接读取 SDK 的 `ToolResultBlock`。

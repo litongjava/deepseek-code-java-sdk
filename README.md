@@ -74,7 +74,7 @@ public class QuickStart {
     });
     System.out.println();
     System.out.println("结果: " + result.getResult());
-    System.out.println("轮次: " + result.getNumTurns() + "，费用(USD): " + result.getTotalCostUsd());
+    System.out.println("模型请求次数: " + result.getNumRequests() + "，费用(USD): " + result.getTotalCostUsd());
   }
 }
 ```
@@ -135,7 +135,7 @@ if (compact.isError()) {
 }
 ```
 
-成功时 `getNumTurns()` 为 `0`，`getResult()` 包含压缩报告。开启 `includeRawFrames(true)` 后，回调还可在最终结果前收到 `reason` 为 `manual_compact` 的 `context_reset` 和 `compaction_notice`。摘要生成失败时，`getError()` 给出原因，原有历史仍可使用。
+成功时 `getNumRequests()` 为 `0`，`getResult()` 包含压缩报告。开启 `includeRawFrames(true)` 后，回调还可在最终结果前收到 `reason` 为 `manual_compact` 的 `context_reset` 和 `compaction_notice`。摘要生成失败时，`getError()` 给出原因，原有历史仍可使用。
 
 ## 查询已保存的会话历史
 

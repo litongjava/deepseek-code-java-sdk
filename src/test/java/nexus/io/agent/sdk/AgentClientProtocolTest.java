@@ -58,7 +58,7 @@ public class AgentClientProtocolTest {
             Arrays.asList(JsonMaps.of("type", "tool_use", "id", "t1", "name", "Read", "input", JsonMaps.of("file_path", "a")),
                 JsonMaps.of("type", "tool_use", "id", "t2", "name", "ToolLoad", "input",
                     JsonMaps.of("names", Arrays.asList("ListDir", "LSP")))))));
-        cli.emit(JsonMaps.of("type", "result", "subtype", "success", "result", "done", "num_turns", 2L,
+        cli.emit(JsonMaps.of("type", "result", "subtype", "success", "result", "done", "num_turns", 1L, "num_requests", 2L,
             "total_cost_usd", 0.5, "session_id", "s1"));
       }
     });
@@ -101,7 +101,8 @@ public class AgentClientProtocolTest {
       ResultMessage result = (ResultMessage) messages.get(2);
       assertEquals("done", result.getResult());
       assertNull(result.getStopReason());
-      assertEquals(2, result.getNumTurns());
+      assertEquals(1, result.getNumTurns());
+      assertEquals(2, result.getNumRequests());
       assertEquals(Double.valueOf(0.5), result.getTotalCostUsd());
       assertEquals(Arrays.asList("[non-JSON stdout] not json"), stderr);
     }
@@ -238,7 +239,7 @@ public class AgentClientProtocolTest {
         cli.emit(JsonMaps.of("type", "context_reset", "session_id", "s1", "boundary_id", "b1", "reason", "manual_compact"));
         cli.emit(JsonMaps.of("type", "compaction_notice", "message", report));
         cli.emit(JsonMaps.of("type", "result", "subtype", "success", "is_error", false,
-            "result", report, "session_id", "s1", "num_turns", 0L));
+            "result", report, "session_id", "s1", "num_requests", 0L));
       }
     });
     try (AgentClient client = new AgentClient(new AgentOptions().resume("s1"), transport)) {
@@ -249,7 +250,7 @@ public class AgentClientProtocolTest {
       assertFalse(result.isError());
       assertEquals("s1", result.getSessionId());
       assertEquals(report, result.getResult());
-      assertEquals(0, result.getNumTurns());
+      assertEquals(0, result.getNumRequests());
     }
   }
 

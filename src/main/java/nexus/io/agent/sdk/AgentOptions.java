@@ -37,6 +37,7 @@ public class AgentOptions {
   private final List<String> allowedTools = new ArrayList<String>();
   private final List<String> disallowedTools = new ArrayList<String>();
   private Integer maxTurns;
+  private Integer maxRequests;
   private String resume;
   private boolean continueConversation;
   private boolean forkSession;
@@ -108,8 +109,15 @@ public class AgentOptions {
     return this;
   }
 
+  /** Limits how many turns one prompt may run, counting the ones that continue automatically. */
   public AgentOptions maxTurns(int maxTurns) {
     this.maxTurns = Integer.valueOf(maxTurns);
+    return this;
+  }
+
+  /** Limits how many model requests one prompt may make. */
+  public AgentOptions maxRequests(int maxRequests) {
+    this.maxRequests = Integer.valueOf(maxRequests);
     return this;
   }
 
@@ -247,6 +255,7 @@ public class AgentOptions {
     flag(args, "--allowedTools", join(allowedTools));
     flag(args, "--disallowedTools", join(disallowedTools));
     flag(args, "--max-turns", maxTurns == null ? null : maxTurns.toString());
+    flag(args, "--max-requests", maxRequests == null ? null : maxRequests.toString());
     flag(args, "--resume", resume);
     if (continueConversation) {
       args.add("--continue");

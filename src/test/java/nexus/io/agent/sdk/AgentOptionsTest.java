@@ -19,13 +19,13 @@ public class AgentOptionsTest {
   @Test
   public void buildsProtocolFlagsOnlyForConfiguredOptions() {
     AgentOptions options = new AgentOptions().cliPath("/opt/agent").model("m").permissionMode(PermissionMode.ACCEPT_EDITS)
-        .allowedTools("Read", "Bash(git status)").maxTurns(3).addDir(new File("extra"))
+        .allowedTools("Read", "Bash(git status)").maxTurns(2).maxRequests(3).addDir(new File("extra"))
         .jsonSchema(JsonMaps.of("type", "object")).includePartialMessages(true)
         .canUseTool((tool, input, context) -> PermissionResult.allow()).extraArg("base-url", "http://localhost:1")
         .extraArg("verbose", null);
     List<String> command = new SubprocessTransport(options).command();
     assertEquals(Arrays.asList("/opt/agent", "--output-format", "stream-json", "--input-format", "stream-json",
-        "--model", "m", "--permission-mode", "acceptEdits", "--allowedTools", "Read,Bash(git status)", "--max-turns",
+        "--model", "m", "--permission-mode", "acceptEdits", "--allowedTools", "Read,Bash(git status)", "--max-turns", "2", "--max-requests",
         "3", "--add-dir", "extra", "--json-schema", "{\"type\":\"object\"}", "--include-partial-messages",
         "--permission-prompt-tool", "stdio", "--base-url", "http://localhost:1", "--verbose"), command);
   }

@@ -13,7 +13,7 @@ public class AgentRunResult {
   private boolean error;
   private String result;
   private String errorMessage;
-  private int numTurns;
+  private int numRequests;
   private Double totalCostUsd;
   /** Kept as int: tio-boot writes every long as a JSON string. */
   private int durationMs;
@@ -69,12 +69,12 @@ public class AgentRunResult {
     this.errorMessage = errorMessage;
   }
 
-  public int getNumTurns() {
-    return numTurns;
+  public int getNumRequests() {
+    return numRequests;
   }
 
-  public void setNumTurns(int numTurns) {
-    this.numTurns = numTurns;
+  public void setNumRequests(int numRequests) {
+    this.numRequests = numRequests;
   }
 
   public Double getTotalCostUsd() {

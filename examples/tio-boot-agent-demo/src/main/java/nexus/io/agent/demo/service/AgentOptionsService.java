@@ -37,9 +37,9 @@ public class AgentOptionsService {
     if (input.getResume() != null) {
       options.resume(input.getResume());
     }
-    Integer maxTurns = EnvUtils.getInteger("agent.max.turns");
-    if (maxTurns != null) {
-      options.maxTurns(maxTurns);
+    Integer maxRequests = EnvUtils.getInteger("agent.max.requests");
+    if (maxRequests != null) {
+      options.maxRequests(maxRequests);
     }
     for (String tool : EnvUtils.getStr("agent.allowed.tools", "").split(",")) {
       if (!tool.trim().isEmpty()) {
