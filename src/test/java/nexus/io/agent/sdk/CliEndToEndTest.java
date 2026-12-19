@@ -301,7 +301,7 @@ public class CliEndToEndTest {
     assertFalse(tools.contains("memory_search"));
     assertFalse(tools.contains("memory_ingest"));
     String firstInput = JsonMaps.objects(modelRequests.get(0), "messages").toString();
-    assertTrue(firstInput.contains("- ListDir:"));
+    assertTrue(firstInput.contains("- Monitor:"));
     assertFalse(firstInput.contains("- TodoRead:"));
     assertFalse(firstInput.contains("- TodoWrite:"));
   }
